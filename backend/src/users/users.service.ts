@@ -241,7 +241,8 @@ export class UsersService {
         id
       },
       select: {
-        id: true
+        id: true,
+        role: true
       }
     });
 
@@ -249,10 +250,47 @@ export class UsersService {
       throw new NotFoundException("User not found");
     }
 
-    await this.prisma.user.delete({
-      where: {
-        id
+    await this.prisma.$transaction(async (transaction) => {
+      if (existingUser.role === Role.PLAYER) {
+        await transaction.nutritionTracking.deleteMany({
+          where: {
+            playerId: id
+          }
+        });
+        await transaction.preWorkoutCheck.deleteMany({
+          where: {
+            playerId: id
+          }
+        });
+        await transaction.workoutExercise.deleteMany({
+          where: {
+            session: {
+              playerId: id
+            }
+          }
+        });
+        await transaction.workoutSession.deleteMany({
+          where: {
+            playerId: id
+          }
+        });
+        await transaction.payment.deleteMany({
+          where: {
+            playerId: id
+          }
+        });
+        await transaction.subscription.deleteMany({
+          where: {
+            playerId: id
+          }
+        });
       }
+
+      await transaction.user.delete({
+        where: {
+          id
+        }
+      });
     });
 
     return {

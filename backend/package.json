@@ -1,0 +1,59 @@
+{
+  "name": "split-performance-backend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/src/main.js",
+    "check": "npm run typecheck && npm run build && npm run test",
+    "check:ci": "npm run check && npm run test:e2e",
+    "start:local": "npm run db:start && nest start",
+    "test": "ts-node --project tsconfig.test.json test/run-tests.ts",
+    "test:e2e": "ts-node --project tsconfig.test.json test/run-e2e.ts",
+    "test:frontend-e2e": "ts-node --project tsconfig.test.json test/run-frontend-e2e.ts",
+    "test:typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "tsc --noEmit",
+    "db:init": "prisma dev --name split-performance-backend --port 5600 --db-port 5601 --shadow-db-port 5602 --detach",
+    "db:start": "prisma dev start split-performance-backend",
+    "db:status": "prisma dev ls",
+    "db:stop": "prisma dev stop split-performance-backend",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:validate": "prisma validate",
+    "prisma:seed": "ts-node prisma/seed.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.19",
+    "@nestjs/config": "4.0.4",
+    "@nestjs/core": "11.1.19",
+    "@nestjs/jwt": "11.0.2",
+    "@nestjs/passport": "11.0.5",
+    "@nestjs/platform-express": "11.1.19",
+    "@prisma/client": "6.19.3",
+    "bcrypt": "6.0.0",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.14.4",
+    "passport": "0.7.0",
+    "passport-jwt": "4.0.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.21",
+    "@nestjs/schematics": "11.1.0",
+    "@nestjs/testing": "11.1.19",
+    "@types/bcrypt": "6.0.0",
+    "@types/node": "22.19.17",
+    "@types/passport-jwt": "4.0.1",
+    "prisma": "6.19.3",
+    "ts-loader": "9.5.7",
+    "ts-node": "10.9.2",
+    "tsconfig-paths": "4.2.0",
+    "typescript": "5.9.3"
+  }
+}

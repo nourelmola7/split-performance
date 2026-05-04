@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.git
+backend-dev*.log
+analytics_backend*.log
+backend-runtime*.log
+dist
+node_modules
+npm-debug.log*
+runtime-logs
+tsconfig*.tsbuildinfo

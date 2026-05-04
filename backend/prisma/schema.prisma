@@ -1,0 +1,389 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  COACH
+  PLAYER
+}
+
+enum PlayerStatus {
+  ACTIVE
+  INJURED
+  OFF
+  EXPIRED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+}
+
+enum NutritionTrackingStatus {
+  DONE
+  SKIPPED
+}
+
+enum PaymentType {
+  FULL
+  PARTIAL
+}
+
+enum SubscriptionType {
+  MONTHS
+  SESSIONS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+}
+
+enum PostType {
+  RESULT
+  POST
+}
+
+model User {
+  id                       String              @id @default(uuid()) @db.Uuid
+  name                     String
+  username                 String              @unique
+  password                 String
+  role                     Role
+  createdAt                DateTime            @default(now())
+  assignedPlanId           String?             @db.Uuid
+  assignedNutritionPlanId  String?             @db.Uuid
+  createdPlans             Plan[]              @relation("CreatedPlans")
+  assignedPlan             Plan?               @relation("AssignedPlayerPlan", fields: [assignedPlanId], references: [id], onDelete: SetNull)
+  createdNutritionPlans    NutritionPlan[]     @relation("CreatedNutritionPlans")
+  assignedNutritionPlan    NutritionPlan?      @relation("AssignedPlayerNutritionPlan", fields: [assignedNutritionPlanId], references: [id], onDelete: SetNull)
+  payments                 Payment[]
+  subscription             Subscription?
+  playerProfile            PlayerProfile?
+  coachProfile             CoachProfile?
+  activitySessions         ActivitySession[]
+  workoutSessions          WorkoutSession[]
+  preWorkoutChecks         PreWorkoutCheck[]
+  nutritionTrackings       NutritionTracking[]
+
+  @@index([role])
+  @@index([createdAt])
+  @@index([assignedPlanId])
+  @@index([assignedNutritionPlanId])
+}
+
+model CoachProfile {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId     String          @unique @db.Uuid
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  players   PlayerProfile[]
+}
+
+model PlayerProfile {
+  id                 String       @id @default(uuid()) @db.Uuid
+  userId              String       @unique @db.Uuid
+  service            String
+  age                Int?
+  sportType          String?
+  nearestCompetition String?
+  injuryNotes        String?
+  bio                String?
+  status             PlayerStatus @default(ACTIVE)
+  coachId            String?      @db.Uuid
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coach              CoachProfile? @relation(fields: [coachId], references: [id], onDelete: SetNull)
+
+  @@index([coachId])
+  @@index([status])
+  @@index([service])
+}
+
+model Lead {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  age       Int
+  phone     String
+  sport     String
+  competition String
+  injury    String
+  notes     String
+  service   String
+  status    LeadStatus @default(NEW)
+  createdAt DateTime   @default(now())
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Plan {
+  id              String      @id @default(uuid()) @db.Uuid
+  name            String
+  isTemplate      Boolean     @default(false)
+  createdById     String      @db.Uuid
+  createdAt       DateTime    @default(now())
+  createdBy       User        @relation("CreatedPlans", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedPlayers User[]      @relation("AssignedPlayerPlan")
+  months          PlanMonth[]
+  workoutSessions WorkoutSession[]
+
+  @@index([createdById])
+  @@index([isTemplate])
+  @@index([createdAt])
+}
+
+model PlanMonth {
+  id     String     @id @default(uuid()) @db.Uuid
+  planId String     @db.Uuid
+  order  Int
+  plan   Plan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weeks  PlanWeek[]
+
+  @@index([planId])
+  @@unique([planId, order])
+}
+
+model PlanWeek {
+  id      String    @id @default(uuid()) @db.Uuid
+  monthId String    @db.Uuid
+  order   Int
+  month   PlanMonth @relation(fields: [monthId], references: [id], onDelete: Cascade)
+  days    PlanDay[]
+
+  @@index([monthId])
+  @@unique([monthId, order])
+}
+
+model PlanDay {
+  id        String     @id @default(uuid()) @db.Uuid
+  weekId    String     @db.Uuid
+  order     Int
+  week      PlanWeek   @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  exercises Exercise[]
+  workoutSessions WorkoutSession[]
+
+  @@index([weekId])
+  @@unique([weekId, order])
+}
+
+model Exercise {
+  id        String   @id @default(uuid()) @db.Uuid
+  dayId      String   @db.Uuid
+  order     Int
+  name      String
+  sets      Int
+  reps      Int?
+  time      String?
+  rest      String?
+  intensity String?
+  notes     String?
+  day       PlanDay  @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  workoutExercises WorkoutExercise[]
+
+  @@index([dayId])
+  @@unique([dayId, order])
+}
+
+model ExerciseLibrary {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  videoUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([createdAt])
+}
+
+model WorkoutSession {
+  id        String            @id @default(uuid()) @db.Uuid
+  playerId  String            @db.Uuid
+  planId    String            @db.Uuid
+  dayId     String            @db.Uuid
+  createdAt DateTime          @default(now())
+  player    User              @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  plan      Plan              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  day       PlanDay           @relation(fields: [dayId], references: [id], onDelete: Restrict)
+  exercises WorkoutExercise[]
+
+  @@index([playerId])
+  @@index([planId])
+  @@index([dayId])
+  @@index([createdAt])
+}
+
+model WorkoutExercise {
+  id         String         @id @default(uuid()) @db.Uuid
+  sessionId   String         @db.Uuid
+  exerciseId String         @db.Uuid
+  weight     Float?
+  reps       Int?
+  notes      String?
+  createdAt  DateTime       @default(now())
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise   Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@index([exerciseId])
+  @@index([createdAt])
+}
+
+model PreWorkoutCheck {
+  id           String   @id @default(uuid()) @db.Uuid
+  playerId     String   @db.Uuid
+  sleepQuality Int
+  nutrition    Int
+  mood         Int
+  energy       Int
+  notes        String?
+  createdAt    DateTime @default(now())
+  player       User     @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@index([playerId])
+  @@index([createdAt])
+}
+
+model Payment {
+  id              String      @id @default(uuid()) @db.Uuid
+  amount          Decimal     @db.Decimal(10, 2)
+  type            PaymentType
+  remainingAmount Decimal     @default(0) @db.Decimal(10, 2)
+  notes           String?
+  invoiceId       String      @unique
+  playerId        String      @db.Uuid
+  createdAt       DateTime    @default(now())
+
+  player User @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@index([playerId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model Subscription {
+  id              String             @id @default(uuid()) @db.Uuid
+  playerId         String             @unique @db.Uuid
+  type            SubscriptionType
+  totalSessions   Int?
+  totalMonths     Int?
+  nextRenewalDate DateTime
+  status          SubscriptionStatus @default(ACTIVE)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  player          User               @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([nextRenewalDate])
+}
+
+model ActivitySession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  loginAt   DateTime @default(now())
+  logoutAt  DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([loginAt])
+  @@index([logoutAt])
+}
+
+model Post {
+  id          String   @id @default(uuid()) @db.Uuid
+  imageUrl    String
+  caption     String
+  type        PostType
+  position    String?
+  competition String?
+  date        DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([type])
+  @@index([date])
+  @@index([createdAt])
+}
+
+model NutritionPlan {
+  id              String              @id @default(uuid()) @db.Uuid
+  name            String
+  isTemplate      Boolean             @default(false)
+  createdById     String              @db.Uuid
+  createdAt       DateTime            @default(now())
+  createdBy       User                @relation("CreatedNutritionPlans", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedPlayers User[]              @relation("AssignedPlayerNutritionPlan")
+  days            NutritionDay[]
+
+  @@index([createdById])
+  @@index([isTemplate])
+  @@index([createdAt])
+}
+
+model NutritionDay {
+  id         String              @id @default(uuid()) @db.Uuid
+  planId      String              @db.Uuid
+  order      Int
+  plan       NutritionPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  meals      Meal[]
+  trackings  NutritionTracking[]
+
+  @@index([planId])
+  @@unique([planId, order])
+}
+
+model Meal {
+  id         String              @id @default(uuid()) @db.Uuid
+  dayId       String              @db.Uuid
+  order      Int
+  mealName   String
+  day        NutritionDay        @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  foodItems  FoodItem[]
+  trackings  NutritionTracking[]
+
+  @@index([dayId])
+  @@unique([dayId, order])
+}
+
+model FoodItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  mealId     String   @db.Uuid
+  order     Int
+  foodName  String
+  quantity  String
+  calories  Int?
+  protein   Float?
+  carbs     Float?
+  fats      Float?
+  notes     String?
+  meal      Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  @@index([mealId])
+  @@unique([mealId, order])
+}
+
+model NutritionTracking {
+  id        String                  @id @default(uuid()) @db.Uuid
+  playerId   String                  @db.Uuid
+  dayId      String                  @db.Uuid
+  mealId     String                  @db.Uuid
+  status    NutritionTrackingStatus
+  createdAt DateTime                @default(now())
+  player    User                    @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  day       NutritionDay            @relation(fields: [dayId], references: [id], onDelete: Restrict)
+  meal      Meal                    @relation(fields: [mealId], references: [id], onDelete: Restrict)
+
+  @@index([playerId])
+  @@index([dayId])
+  @@index([mealId])
+  @@index([createdAt])
+}
